@@ -1,0 +1,12 @@
+{
+  "slaTargetHours": { "P1": 4, "P2": 24, "P3": 48, "P4": 72 },
+  "priorityLabels": { "P1": "Critical", "P2": "High", "P3": "Normal", "P4": "Low" },
+  "atRiskFraction": 0.25,
+  "initialPassword": "ChangeMe-2026",
+  "users": [
+    { "username": "manager", "name": "Service Manager", "role": "manager" },
+    { "username": "coord1", "name": "Coordinator One", "role": "coordinator" },
+    { "username": "coord2", "name": "Coordinator Two", "role": "coordinator" },
+    { "username": "coord3", "name": "Coordinator Three", "role": "coordinator" }
+  ]
+}

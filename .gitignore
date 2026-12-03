@@ -1,0 +1,11 @@
+# Ticket databases, audit log and intake API key. Never commit these.
+data/
+*.db
+*.db-shm
+*.db-wal
+
+.env
+.env.*
+node_modules/
+*.log
+*.xlsx
