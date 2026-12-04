@@ -64,3 +64,23 @@ ol.timeline li { margin-bottom: 10px; overflow-wrap: anywhere; }
 #toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); }
 #toast div { background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 6px; }
 .error { color: var(--red); margin-top: 8px; min-height: 1.4em; }
+
+/* Phones: stack each table row as a card so time to breach is visible without sideways scrolling. */
+@media (max-width: 700px) {
+  header { padding: 10px 16px; gap: 8px; }
+  header h1 { width: 100%; }
+  header .spacer { display: none; }
+  input, select, textarea { font-size: 16px; } /* stops iPhone zooming in on focus */
+  button, .toolbar select { min-height: 40px; }
+  button.link { min-height: 0; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .table-wrap { background: none; border: 0; overflow: visible; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; }
+  .table-wrap thead { display: none; }
+  .table-wrap tr { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+  .table-wrap td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; padding: 5px 12px; border: 0; overflow-wrap: anywhere; }
+  .table-wrap td > * { grid-column: 2; justify-self: start; }
+  .table-wrap td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 3; color: var(--muted); font-size: 12px; }
+  .table-wrap td:empty { display: none; }
+  .empty { background: var(--card); border-radius: 8px; }
+}

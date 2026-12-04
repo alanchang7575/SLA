@@ -29,6 +29,32 @@ Open http://localhost:3000. Sign-in names and the starting password are in `conf
 3. Back up the `data` folder.
 4. The app listens on this PC only. `HOST=0.0.0.0` shares it on the network, but traffic is plain HTTP, so put it behind an HTTPS reverse proxy first.
 
+## Use it on your phone (private access with Tailscale)
+
+The app stays on your PC and is reached over your own Tailscale network. It is not published to the internet.
+
+1. Install Tailscale on the PC (`winget install --id Tailscale.Tailscale -e`) and sign in.
+2. Install the Tailscale app on the phone and sign in to the same account.
+3. Start the app on the PC: `node server.js`.
+4. In a new terminal: `tailscale serve --bg 3000`. Follow the link if it asks you to enable HTTPS.
+5. Open the `https://...ts.net` address it prints on the phone, with Tailscale switched on.
+
+The PC must stay awake with the app running. To stop sharing: `tailscale serve reset`. Do not use `tailscale funnel`, which makes the app public.
+
+**Direct connection (if you cannot use Serve):** skip step 4, start the app bound to the PC's Tailscale address (`tailscale ip -4`), and open `http://<that address>:3000` on the phone. Tailscale encrypts the traffic between your devices.
+
+```powershell
+$env:HOST = '<tailscale address>'; node server.js
+```
+
+## Public HTML demo
+
+```powershell
+node build-html.js
+```
+
+This writes `docs/index.html`, a single file that runs entirely in the visitor's browser with fictional data. It has no sign-in, no shared data and no connection to your PC or database. To publish it with GitHub Pages, push the repo, then in **Settings → Pages** choose **Deploy from a branch**, `main`, `/docs`. Rebuild after changing the app.
+
 ## SLA rules
 
 | Priority | Target |

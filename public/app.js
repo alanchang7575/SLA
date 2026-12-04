@@ -51,6 +51,8 @@ const badge = (sla) => h('span', { class: `badge ${sla}` }, SLA_LABEL[sla]);
 const tile = (value, label, cls = '') => h('div', { class: `tile ${cls}` }, h('b', {}, String(value)), h('span', {}, label));
 
 function table(headers, rows, empty) {
+  // On narrow screens each row becomes a card, and these labels replace the column headings.
+  for (const row of rows) [...row.cells].forEach((cell, i) => cell.setAttribute('data-label', headers[i]));
   return h('div', { class: 'table-wrap' }, rows.length
     ? h('table', {}, h('thead', {}, h('tr', {}, headers.map((x) => h('th', {}, x)))), h('tbody', {}, rows))
     : h('div', { class: 'empty' }, empty));
@@ -216,13 +218,15 @@ async function auditView() {
     h('div', { class: 'toolbar' },
       h('span', { class: 'muted' }, 'Latest 300 entries, newest first. The CSV holds the full log.'),
       h('span', { class: 'spacer' }),
-      h('button', { onclick: () => { location.href = '/api/audit.csv'; } }, 'Download CSV')),
+      h('button', { onclick: () => downloadCsv() }, 'Download CSV')),
     table(['Timestamp', 'Ticket', 'Agent', 'Action', 'Change', 'Note'], entries.map((a) =>
       h('tr', { class: 'clickable', onclick: () => ticketDialog(a.ticket_id) },
         h('td', {}, when(a.at)), h('td', {}, h('button', { class: 'link' }, a.ref)), h('td', {}, a.actor_name),
         h('td', {}, a.action), h('td', {}, change(a)), h('td', {}, a.note))), 'No activity yet.'),
   ];
 }
+
+function downloadCsv() { location.href = '/api/audit.csv'; }
 
 /* ---------- dialogs ---------- */
 function openDialog(...content) {

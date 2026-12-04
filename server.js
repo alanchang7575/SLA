@@ -23,6 +23,6 @@ if (demo) seedDemo(db, config);
 const port = Number(process.env.PORT) || 3000;
 const host = process.env.HOST || '127.0.0.1'; // set HOST=0.0.0.0 to share on the office network
 createApp({ db, config, intakeKey, demo }).listen(port, host, () => {
-  console.log(`SLA monitor${demo ? ' (DEMO data)' : ''} running at http://localhost:${port}`);
+  console.log(`SLA monitor${demo ? ' (DEMO data)' : ''} running at http://${['127.0.0.1', '0.0.0.0'].includes(host) ? 'localhost' : host}:${port}`);
   console.log('Sign-in names and the starting password are in config.json.');
 });

@@ -1,0 +1,761 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RFQ SLA Monitor (demo)</title>
+  <style>
+:root {
+  --bg: #f3f5f8; --card: #fff; --ink: #17212e; --muted: #5d6b7c; --line: #dde3ea;
+  --brand: #0b3a5e; --accent: #1565a9;
+  --red: #b3261e; --red-bg: #fdecea; --amber: #8a5300; --amber-bg: #fff3d6;
+  --green: #1e6b3a; --green-bg: #e6f4ea;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+header { background: var(--brand); color: #fff; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; padding: 10px 20px; }
+header h1 { font-size: 17px; margin: 0 12px 0 0; }
+header nav { display: flex; gap: 4px; flex-wrap: wrap; }
+header .spacer { flex: 1; }
+header button { background: transparent; color: #fff; border-color: transparent; }
+header button:hover, header button[aria-current="page"] { background: rgba(255,255,255,.18); }
+main { max-width: 1240px; margin: 0 auto; padding: 18px 16px 48px; }
+.banner { background: var(--amber-bg); color: var(--amber); padding: 6px 20px; font-weight: 600; text-align: center; }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 6px; padding: 6px 12px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+input, select, textarea { width: 100%; padding: 7px 9px; border: 1px solid var(--line); border-radius: 6px; background: #fff; color: var(--ink); }
+label { display: block; font-weight: 600; margin: 10px 0 4px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.toolbar select { width: auto; }
+.toolbar .spacer { flex: 1; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.tile b { display: block; font-size: 26px; }
+.tile span { color: var(--muted); }
+.tile.breached { background: var(--red-bg); } .tile.breached b { color: var(--red); }
+.tile.at_risk { background: var(--amber-bg); } .tile.at_risk b { color: var(--amber); }
+.tile.on_track { background: var(--green-bg); } .tile.on_track b { color: var(--green); }
+.table-wrap { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; margin-bottom: 18px; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+tr:last-child td { border-bottom: 0; }
+tr.clickable { cursor: pointer; }
+tr.clickable:hover td { filter: brightness(.97); }
+tr.breached td, tr.missed td { background: var(--red-bg); }
+tr.at_risk td { background: var(--amber-bg); }
+tr.breached td:first-child, tr.missed td:first-child { box-shadow: inset 4px 0 var(--red); }
+tr.at_risk td:first-child { box-shadow: inset 4px 0 var(--amber); }
+tr.on_track td:first-child, tr.met td:first-child { box-shadow: inset 4px 0 var(--green); }
+.badge { display: inline-block; border-radius: 999px; padding: 1px 9px; font-size: 12px; font-weight: 700; white-space: nowrap; border: 1px solid currentColor; }
+.badge.breached, .badge.missed { color: var(--red); }
+.badge.at_risk { color: var(--amber); }
+.badge.on_track, .badge.met { color: var(--green); }
+.muted { color: var(--muted); font-size: 12px; }
+.link { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 700; }
+.empty { padding: 28px; text-align: center; color: var(--muted); }
+.meter { height: 6px; width: 120px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 4px; }
+.meter i { display: block; height: 100%; background: var(--accent); }
+dialog { border: 0; border-radius: 10px; width: min(720px, calc(100vw - 24px)); max-height: 90vh; padding: 20px; color: var(--ink); box-shadow: 0 20px 60px rgba(0,0,0,.3); }
+dialog::backdrop { background: rgba(10,25,40,.5); }
+dialog h2 { margin: 0 0 4px; font-size: 18px; }
+dialog h3 { margin: 20px 0 8px; font-size: 14px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; justify-content: flex-end; }
+.grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0 14px; }
+.description { white-space: pre-wrap; overflow-wrap: anywhere; }
+ol.timeline { list-style: none; margin: 0; padding: 0 0 0 14px; border-left: 2px solid var(--line); }
+ol.timeline li { margin-bottom: 10px; overflow-wrap: anywhere; }
+.login { max-width: 360px; margin: 12vh auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+.login h1 { margin: 0; font-size: 20px; color: var(--brand); }
+#toast { position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%); }
+#toast div { background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 6px; }
+.error { color: var(--red); margin-top: 8px; min-height: 1.4em; }
+
+/* Phones: stack each table row as a card so time to breach is visible without sideways scrolling. */
+@media (max-width: 700px) {
+  header { padding: 10px 16px; gap: 8px; }
+  header h1 { width: 100%; }
+  header .spacer { display: none; }
+  input, select, textarea { font-size: 16px; } /* stops iPhone zooming in on focus */
+  button, .toolbar select { min-height: 40px; }
+  button.link { min-height: 0; }
+  .tiles { grid-template-columns: 1fr 1fr; }
+  .table-wrap { background: none; border: 0; overflow: visible; }
+  .table-wrap table, .table-wrap tbody, .table-wrap tr, .table-wrap td { display: block; }
+  .table-wrap thead { display: none; }
+  .table-wrap tr { background: var(--card); border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-bottom: 10px; }
+  .table-wrap td { display: grid; grid-template-columns: 112px minmax(0, 1fr); gap: 8px; padding: 5px 12px; border: 0; overflow-wrap: anywhere; }
+  .table-wrap td > * { grid-column: 2; justify-self: start; }
+  .table-wrap td::before { content: attr(data-label); grid-column: 1; grid-row: 1 / span 3; color: var(--muted); font-size: 12px; }
+  .table-wrap td:empty { display: none; }
+  .empty { background: var(--card); border-radius: 8px; }
+}
+
+header select.view-as { width: auto; }</style>
+</head>
+<body>
+  <div id="root"></div>
+  <dialog id="dialog"></dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script>
+(() => {
+'use strict';
+const SLA_CONFIG = {"slaTargetHours":{"P1":4,"P2":24,"P3":48,"P4":72},"priorityLabels":{"P1":"Critical","P2":"High","P3":"Normal","P4":"Low"},"atRiskFraction":0.25};
+const slaState = (() => {
+
+const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
+
+/**
+ * SLA state of a ticket at time `now`. The clock runs on calendar time (24/7)
+ * from when the RFQ was received until the ticket is marked Resolved.
+ *   open work : on_track | at_risk | breached
+ *   finished  : met | missed
+ */
+function slaState(ticket, atRiskFraction, now) {
+  if (ticket.resolved_at != null) {
+    return {
+      state: ticket.resolved_at <= ticket.due_at ? 'met' : 'missed',
+      remainingMs: ticket.due_at - ticket.resolved_at,
+    };
+  }
+  const remainingMs = ticket.due_at - now;
+  let state = 'on_track';
+  if (remainingMs < 0) state = 'breached';
+  else if (remainingMs <= ticket.target_minutes * MINUTE * atRiskFraction) state = 'at_risk';
+  return { state, remainingMs };
+}
+
+
+
+return slaState; })();
+
+/*
+ * Stand-in for the server in the public HTML demo: answers the app's /api calls inside the
+ * visitor's browser. Fictional data only, no sign-in, nothing sent anywhere.
+ * SLA_CONFIG and slaState are supplied by build-html.js. Rules mirror lib/tickets.js.
+ */
+window.demoApi = (() => {
+  const KEY = 'sla-public-demo-v1';
+  const HOUR = 3600_000, MINUTE = 60_000;
+  const config = SLA_CONFIG;
+  const priorities = Object.keys(config.slaTargetHours);
+  const users = [
+    { id: 1, name: 'Service Manager', role: 'manager' },
+    { id: 2, name: 'Coordinator One', role: 'coordinator' },
+    { id: 3, name: 'Coordinator Two', role: 'coordinator' },
+    { id: 4, name: 'Coordinator Three', role: 'coordinator' },
+  ];
+  const TRANSITIONS = { 'Open': ['In Progress'], 'In Progress': ['Resolved'], 'Resolved': ['Closed', 'In Progress'], 'Closed': [] };
+  let data;
+  let now = () => Date.now();
+
+  class ApiError extends Error {
+    constructor(status, message) { super(message); this.status = status; }
+  }
+  const fail = (status, message) => { throw new ApiError(status, message); };
+
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(data)); } catch { /* storage blocked: keep in memory */ } };
+  const ref = (id) => `RFQ-${String(id).padStart(5, '0')}`;
+  const user = (id) => users.find((u) => u.id === Number(id));
+  const me = () => user(data.userId);
+
+  function text(value, field, { required = false, max = 200 } = {}) {
+    const s = value == null ? '' : String(value).trim();
+    if (required && !s) fail(400, `${field} is required`);
+    if (s.length > max) fail(400, `${field} is longer than ${max} characters`);
+    return s;
+  }
+
+  function log(ticketId, actor, action, from, to, note = '') {
+    data.audit.push({ id: data.audit.length + 1, ticket_id: ticketId, at: now(), actor_name: actor.name, action, from_value: from, to_value: to, note });
+  }
+
+  function present(t) {
+    const sla = slaState(t, config.atRiskFraction, now());
+    return { ...t, ref: ref(t.id), assignee_name: user(t.assignee_id).name, sla: sla.state, remaining_ms: sla.remainingMs };
+  }
+
+  const find = (id) => data.tickets.find((t) => t.id === Number(id)) || fail(404, 'Ticket not found');
+  const assertManager = () => { if (me().role !== 'manager') fail(403, 'Manager access required'); };
+
+  function leastLoaded() {
+    const load = (u) => data.tickets.filter((t) => t.assignee_id === u.id && t.resolved_at == null).length;
+    return users.filter((u) => u.role === 'coordinator').sort((a, b) => load(a) - load(b) || a.id - b.id)[0];
+  }
+
+  function create(input, actor) {
+    const subject = text(input.subject, 'subject', { required: true });
+    const customer = text(input.customer, 'customer', { required: true });
+    const priority = input.priority || 'P3';
+    if (!priorities.includes(priority)) fail(400, `Unknown priority "${priority}"`);
+    const received = input.receivedAt ? Number(input.receivedAt) : now();
+    if (!Number.isFinite(received)) fail(400, 'receivedAt is not a valid date');
+    if (received > now() + 5 * MINUTE) fail(400, 'receivedAt cannot be in the future');
+    const assignee = input.assigneeId ? user(input.assigneeId) : leastLoaded();
+    if (!assignee) fail(400, 'Assignee not found');
+    const target = Math.round(config.slaTargetHours[priority] * 60);
+    const t = {
+      id: data.tickets.length + 1, source: input.source || 'email', external_id: input.externalId || null,
+      subject, customer, vessel: text(input.vessel, 'vessel'), description: text(input.description, 'description', { max: 10000 }),
+      priority, status: 'Open', assignee_id: assignee.id, received_at: received, target_minutes: target,
+      due_at: received + target * MINUTE, first_response_at: null, resolved_at: null, closed_at: null,
+    };
+    data.tickets.push(t);
+    log(t.id, actor, 'Created', null, 'Open', `${priority}, assigned to ${assignee.name}; received ${new Date(received).toISOString()}`);
+    return present(t);
+  }
+
+  function changeStatus(id, to, note, actor) {
+    const comment = text(note, 'note', { max: 2000 });
+    const t = find(id);
+    if (actor.role !== 'manager' && t.assignee_id !== actor.id) fail(403, 'Only the assigned coordinator or a manager can change this ticket');
+    if (!TRANSITIONS[t.status].includes(to)) fail(409, `Cannot move from ${t.status} to ${to}`);
+    const reopen = t.status === 'Resolved' && to === 'In Progress';
+    if (reopen && !comment) fail(400, 'A reason is required to reopen a ticket');
+    const from = t.status;
+    if (to === 'In Progress') t.first_response_at ??= now();
+    t.resolved_at = reopen ? null : to === 'Resolved' ? now() : t.resolved_at;
+    t.closed_at = to === 'Closed' ? now() : null;
+    t.status = to;
+    log(t.id, actor, reopen ? 'Reopened' : 'Status change', from, to, comment);
+    return present(t);
+  }
+
+  function reassign(id, assigneeId, note) {
+    assertManager();
+    const t = find(id);
+    if (t.resolved_at != null) fail(409, 'Resolved tickets cannot be reassigned');
+    const next = user(assigneeId) || fail(400, 'Assignee not found');
+    if (next.id === t.assignee_id) fail(409, 'Ticket is already assigned to that person');
+    const from = user(t.assignee_id).name;
+    t.assignee_id = next.id;
+    log(t.id, me(), 'Reassigned', from, next.name, text(note, 'note', { max: 2000 }));
+    return present(t);
+  }
+
+  function changePriority(id, priority, note) {
+    assertManager();
+    if (!priorities.includes(priority)) fail(400, `Unknown priority "${priority}"`);
+    const reason = text(note, 'A reason', { required: true, max: 2000 });
+    const t = find(id);
+    if (t.resolved_at != null) fail(409, 'Priority of a resolved ticket cannot be changed');
+    if (priority === t.priority) fail(409, 'Ticket already has that priority');
+    const from = t.priority;
+    t.priority = priority;
+    t.target_minutes = Math.round(config.slaTargetHours[priority] * 60);
+    t.due_at = t.received_at + t.target_minutes * MINUTE;
+    log(t.id, me(), 'Priority change', from, priority, reason);
+    return present(t);
+  }
+
+  function report(days) {
+    const since = now() - days * 24 * HOUR;
+    const tickets = data.tickets.filter((t) => t.resolved_at == null || t.resolved_at >= since).map(present);
+    const mean = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
+    function summarise(list) {
+      const count = (s) => list.filter((t) => t.sla === s).length;
+      const done = list.filter((t) => t.resolved_at != null);
+      const met = count('met'), missed = count('missed'), breached = count('breached');
+      const counted = met + missed + breached;
+      return {
+        open: list.length - done.length, atRisk: count('at_risk'), breached, resolved: done.length, met, missed,
+        compliance: counted ? met / counted : null,
+        avgResponseMs: mean(list.filter((t) => t.first_response_at != null).map((t) => t.first_response_at - t.received_at)),
+        avgResolutionMs: mean(done.map((t) => t.resolved_at - t.received_at)),
+      };
+    }
+    const staff = users.filter((u) => u.role === 'coordinator' || tickets.some((t) => t.assignee_id === u.id));
+    return {
+      days,
+      overall: summarise(tickets),
+      byStaff: staff.map((u) => ({ id: u.id, name: u.name, ...summarise(tickets.filter((t) => t.assignee_id === u.id)) })),
+      byPriority: priorities.map((p) => ({ priority: p, ...summarise(tickets.filter((t) => t.priority === p)) })),
+    };
+  }
+
+  const auditEntries = () => data.audit.map((a) => ({ ...a, ref: ref(a.ticket_id) })).reverse();
+
+  function csv() {
+    assertManager();
+    const cell = (value) => {
+      let s = value == null ? '' : String(value);
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`; // stop spreadsheet formula injection
+      return `"${s.replaceAll('"', '""')}"`;
+    };
+    const rows = auditEntries().reverse().map((a) => [a.ref, new Date(a.at).toISOString(), a.actor_name, a.action, a.from_value, a.to_value, a.note]);
+    return `﻿${[['Ticket', 'Timestamp (UTC)', 'Agent', 'Action', 'From', 'To', 'Note'], ...rows].map((r) => r.map(cell).join(',')).join('\r\n')}`;
+  }
+
+  function seed() {
+    data = { userId: 1, tickets: [], audit: [] };
+    const real = Date.now();
+    // [subject, vessel, priority, source, coordinator id, received h ago, response after h, resolved after h, closed]
+    const rows = [
+      ['Gyro compass failure - attendance at anchorage', 'MV Sample Aurora', 'P1', 'email', 2, 5.5, 0.5, null],
+      ['X-band radar magnetron fault', 'MV Sample Borealis', 'P1', 'zendesk', 3, 3.4, 0.3, null],
+      ['ECDIS will not boot before departure', 'MV Sample Cygnus', 'P1', 'zendesk', 4, 1, null, null],
+      ['VDR annual performance test', 'MV Sample Draco', 'P2', 'd365', 2, 20, 2, null],
+      ['AIS transponder inspection', 'MV Sample Eridanus', 'P2', 'email', 3, 6, null, null],
+      ['Echo sounder transducer quotation', 'MV Sample Fornax', 'P3', 'd365', 4, 51, 6, null],
+      ['GMDSS shore-based maintenance renewal', 'MV Sample Gemini', 'P3', 'email', 2, 10, null, null],
+      ['Speed log calibration', 'MV Sample Hydra', 'P4', 'd365', 3, 58, 20, null],
+      ['BNWAS spare parts quotation', 'MV Sample Indus', 'P4', 'email', 4, 8, null, null],
+      ['Autopilot fault diagnosis', 'MV Sample Lyra', 'P1', 'zendesk', 2, 30, 0.4, 3, true],
+      ['S-band radar annual service', 'MV Sample Mensa', 'P2', 'd365', 2, 100, 3, 18, true],
+      ['EPIRB battery replacement', 'MV Sample Norma', 'P3', 'email', 2, 150, 5, 30, false],
+      ['VHF radio repair', 'MV Sample Orion', 'P2', 'zendesk', 3, 90, 12, 31, true],
+      ['LRIT conformance test', 'MV Sample Pavo', 'P3', 'd365', 3, 200, 8, 40, true],
+      ['NAVTEX receiver replacement', 'MV Sample Pyxis', 'P4', 'email', 3, 170, 24, 60, true],
+      ['SART replacement quotation', 'MV Sample Sagitta', 'P1', 'email', 4, 75, 2, 7, true],
+      ['Anemometer sensor replacement', 'MV Sample Taurus', 'P4', 'd365', 4, 240, 40, 88, true],
+      ['GPS antenna replacement', 'MV Sample Vela', 'P3', 'zendesk', 4, 120, 4, 22, false],
+    ];
+    rows.sort((a, b) => b[5] - a[5]);
+    rows.forEach(([subject, vessel, priority, source, who, ago, respond, resolve, closed], i) => {
+      const received = real - ago * HOUR;
+      now = () => received;
+      const { id } = create({ source, externalId: `DEMO-${i + 1}`, subject, vessel, priority, customer: `Demo Shipping ${'ABC'[i % 3]}`, assigneeId: who, receivedAt: received },
+        { name: source === 'email' ? 'Email intake (demo)' : `${source} (demo)` });
+      if (respond != null) { now = () => received + respond * HOUR; changeStatus(id, 'In Progress', '', user(who)); }
+      if (resolve != null) {
+        now = () => received + resolve * HOUR;
+        changeStatus(id, 'Resolved', 'Quotation sent to customer', user(who));
+        if (closed) { now = () => received + (resolve + 0.5) * HOUR; changeStatus(id, 'Closed', '', user(who)); }
+      }
+    });
+    now = () => Date.now();
+    save();
+  }
+
+  function route(method, path, body) {
+    const url = new URL(path, 'http://demo.invalid');
+    const key = `${method} ${url.pathname}`;
+    if (key === 'GET /api/me') {
+      return { user: me(), demo: true, transitions: TRANSITIONS, staff: [...users].sort((a, b) => a.name.localeCompare(b.name)), config };
+    }
+    if (key === 'GET /api/tickets') {
+      const finished = url.searchParams.get('view') === 'finished';
+      const list = data.tickets
+        .filter((t) => (t.resolved_at != null) === finished && (url.searchParams.get('scope') !== 'mine' || t.assignee_id === me().id))
+        .sort(finished ? (a, b) => b.resolved_at - a.resolved_at : (a, b) => a.due_at - b.due_at || a.id - b.id);
+      return { tickets: list.map(present), serverNow: now() };
+    }
+    if (key === 'POST /api/tickets') {
+      if (me().role !== 'manager' && body.assigneeId && Number(body.assigneeId) !== me().id) fail(403, 'Only a manager can assign to someone else');
+      return { ticket: create({ ...body, source: 'email', externalId: null }, me()), created: true };
+    }
+    const m = /^\/api\/tickets\/(\d+)(?:\/(status|assign|priority))?$/.exec(url.pathname);
+    if (m) {
+      const id = Number(m[1]);
+      if (method === 'GET' && !m[2]) return { ticket: present(find(id)), audit: data.audit.filter((a) => a.ticket_id === id) };
+      if (method === 'POST' && m[2]) {
+        return { ticket: m[2] === 'status' ? changeStatus(id, body.to, body.note, me())
+          : m[2] === 'assign' ? reassign(id, body.assigneeId, body.note) : changePriority(id, body.priority, body.note) };
+      }
+    }
+    if (key === 'GET /api/report') {
+      assertManager();
+      return report(Math.min(365, Math.max(1, Number(url.searchParams.get('days')) || 30)));
+    }
+    if (key === 'GET /api/audit') { assertManager(); return { entries: auditEntries().slice(0, 300) }; }
+    return fail(404, 'Not found');
+  }
+
+  try { data = JSON.parse(localStorage.getItem(KEY)); } catch { data = null; }
+  if (!data?.tickets) seed();
+
+  window.fetch = async (path, options = {}) => {
+    const method = options.method || 'GET';
+    try {
+      const result = route(method, path, options.body ? JSON.parse(options.body) : {});
+      if (method === 'POST') save();
+      return { ok: true, status: 200, json: async () => result };
+    } catch (err) {
+      if (!(err instanceof ApiError)) console.error(err);
+      return { ok: false, status: err.status || 500, json: async () => ({ error: err.message }) };
+    }
+  };
+
+  return {
+    users,
+    csv,
+    viewAs(id) { data.userId = Number(id); save(); },
+    reset() { seed(); },
+  };
+})();
+
+})();
+</script>
+  <script>
+'use strict';
+const root = document.getElementById('root');
+const dialog = document.getElementById('dialog');
+const state = { me: null, page: 'queue', scope: null, assignee: '', priority: '', days: 30, tickets: [], skew: 0 };
+
+const SLA_LABEL = { on_track: 'On track', at_risk: 'At risk', breached: 'Breached', met: 'Met SLA', missed: 'Missed SLA' };
+const SOURCE_LABEL = { email: 'Email', zendesk: 'Zendesk', d365: 'Dynamics 365' };
+
+/** Build a DOM element. Text is always inserted as text, never as HTML. */
+function h(tag, props = {}, ...children) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(props)) {
+    if (v == null || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else if (k === 'value') el.value = v;
+    else el.setAttribute(k, v === true ? '' : v);
+  }
+  el.append(...children.flat().filter((c) => c != null && c !== false));
+  if (tag === 'select' && props.value != null) el.value = props.value;
+  return el;
+}
+
+async function api(path, body) {
+  const res = await fetch(path, body === undefined ? {} : {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.status === 401 && path !== '/api/login') { state.me = null; dialog.close(); showLogin(); }
+  if (!res.ok) throw new Error(data.error || `Request failed (${res.status})`);
+  return data;
+}
+
+function toast(message) {
+  const el = h('div', {}, message);
+  document.getElementById('toast').replaceChildren(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+const when = (ms) => new Date(ms).toLocaleString(undefined, { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+
+function duration(ms) {
+  if (ms == null) return '–';
+  const mins = Math.floor(Math.abs(ms) / 60000);
+  const d = Math.floor(mins / 1440), hr = Math.floor((mins % 1440) / 60), m = mins % 60;
+  return d ? `${d}d ${hr}h` : hr ? `${hr}h ${m}m` : `${m}m`;
+}
+
+const percent = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`);
+const badge = (sla) => h('span', { class: `badge ${sla}` }, SLA_LABEL[sla]);
+const tile = (value, label, cls = '') => h('div', { class: `tile ${cls}` }, h('b', {}, String(value)), h('span', {}, label));
+
+function table(headers, rows, empty) {
+  // On narrow screens each row becomes a card, and these labels replace the column headings.
+  for (const row of rows) [...row.cells].forEach((cell, i) => cell.setAttribute('data-label', headers[i]));
+  return h('div', { class: 'table-wrap' }, rows.length
+    ? h('table', {}, h('thead', {}, h('tr', {}, headers.map((x) => h('th', {}, x)))), h('tbody', {}, rows))
+    : h('div', { class: 'empty' }, empty));
+}
+
+/* ---------- live SLA clock ---------- */
+function liveSla(t) {
+  if (t.resolved_at != null) return { sla: t.sla, remaining: t.remaining_ms };
+  const remaining = t.due_at - (Date.now() + state.skew);
+  const sla = remaining < 0 ? 'breached'
+    : remaining <= t.target_minutes * 60000 * state.me.config.atRiskFraction ? 'at_risk' : 'on_track';
+  return { sla, remaining };
+}
+
+function remainingText(t) {
+  const { remaining } = liveSla(t);
+  if (t.resolved_at != null) return remaining >= 0 ? `${duration(remaining)} to spare` : `${duration(remaining)} late`;
+  return remaining < 0 ? `Overdue by ${duration(remaining)}` : `${duration(remaining)} left`;
+}
+
+/* ---------- screens ---------- */
+function showLogin() {
+  const error = h('div', { class: 'error', role: 'alert' });
+  const username = h('input', { id: 'u', autocomplete: 'username', required: true });
+  const password = h('input', { id: 'p', type: 'password', autocomplete: 'current-password', required: true });
+  root.replaceChildren(h('form', {
+    class: 'login',
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        await api('/api/login', { username: username.value, password: password.value });
+        await start();
+      } catch (err) { error.textContent = err.message; }
+    },
+  },
+  h('h1', {}, 'RFQ SLA Monitor'),
+  h('label', { for: 'u' }, 'Username'), username,
+  h('label', { for: 'p' }, 'Password'), password,
+  error,
+  h('div', { class: 'actions' }, h('button', { class: 'primary' }, 'Sign in'))));
+}
+
+async function start() {
+  state.me = await api('/api/me');
+  const isManager = state.me.user.role === 'manager';
+  state.scope = isManager ? 'all' : 'mine';
+  state.page = 'queue';
+  state.assignee = '';
+  state.priority = '';
+  await render();
+}
+
+function shell(content) {
+  const { user, demo } = state.me;
+  const pages = [['queue', 'SLA queue'], ['finished', 'Resolved & closed']];
+  if (user.role === 'manager') pages.push(['report', 'Service level'], ['audit', 'Audit log']);
+  root.replaceChildren(
+    h('header', {},
+      h('h1', {}, 'RFQ SLA Monitor'),
+      h('nav', {}, pages.map(([key, label]) => h('button', {
+        'aria-current': state.page === key ? 'page' : null,
+        onclick: () => { state.page = key; render(); },
+      }, label))),
+      h('span', { class: 'spacer' }),
+      h('span', {}, `${user.name} (${user.role})`),
+      h('button', { onclick: passwordDialog }, 'Password'),
+      h('button', { onclick: async () => { await api('/api/logout', {}); state.me = null; showLogin(); } }, 'Sign out')),
+    demo ? h('div', { class: 'banner' }, 'Demo mode: all tickets shown are fictional sample data') : '',
+    h('main', {}, content));
+}
+
+let renderCount = 0;
+async function render() {
+  const mine = ++renderCount;
+  try {
+    const views = { queue: ticketsView, finished: ticketsView, report: reportView, audit: auditView };
+    const content = await views[state.page]();
+    if (mine === renderCount && state.me) shell(content);
+  } catch (err) { if (state.me) toast(err.message); }
+}
+
+async function ticketsView() {
+  const finished = state.page === 'finished';
+  const data = await api(`/api/tickets?scope=${state.scope}&view=${finished ? 'finished' : 'queue'}`);
+  state.skew = data.serverNow - Date.now();
+  const { staff, config, user } = state.me;
+  const list = data.tickets.filter((t) =>
+    (!state.assignee || String(t.assignee_id) === state.assignee) && (!state.priority || t.priority === state.priority));
+  const count = (s) => list.filter((t) => liveSla(t).sla === s).length;
+
+  const select = (value, options, onchange, label) => h('select', {
+    value, 'aria-label': label, onchange: (e) => { onchange(e.target.value); render(); },
+  }, options.map(([v, text]) => h('option', { value: v }, text)));
+
+  const toolbar = h('div', { class: 'toolbar' },
+    select(state.scope, [['mine', 'My tickets'], ['all', 'All tickets']], (v) => { state.scope = v; state.assignee = ''; }, 'Ticket scope'),
+    state.scope === 'all' ? select(state.assignee, [['', 'All staff'], ...staff.map((s) => [String(s.id), s.name])], (v) => { state.assignee = v; }, 'Staff member') : '',
+    select(state.priority, [['', 'All priorities'], ...Object.keys(config.slaTargetHours).map((p) => [p, `${p} ${config.priorityLabels[p] || ''}`])], (v) => { state.priority = v; }, 'Priority'),
+    h('span', { class: 'muted' }, `Targets: ${Object.entries(config.slaTargetHours).map(([p, hrs]) => `${p} ${hrs}h`).join(' · ')}`),
+    h('span', { class: 'spacer' }),
+    h('button', { class: 'primary', onclick: newTicketDialog }, 'Log email RFQ'));
+
+  const tiles = finished
+    ? h('div', { class: 'tiles' }, tile(list.length, 'Finished tickets shown'), tile(count('met'), 'Met SLA', 'on_track'), tile(count('missed'), 'Missed SLA', 'breached'))
+    : h('div', { class: 'tiles' }, tile(list.length, user.role === 'manager' || state.scope === 'all' ? 'Unresolved tickets' : 'My unresolved tickets'),
+      tile(count('breached'), 'Breached', 'breached'), tile(count('at_risk'), 'At risk', 'at_risk'), tile(count('on_track'), 'On track', 'on_track'));
+
+  const rows = list.map((t) => {
+    const { sla } = liveSla(t);
+    return h('tr', { class: `clickable ${sla}`, onclick: () => ticketDialog(t.id) },
+      h('td', {}, h('button', { class: 'link' }, t.ref), h('div', { class: 'muted' }, SOURCE_LABEL[t.source])),
+      h('td', {}, t.subject, h('div', { class: 'muted' }, [t.customer, t.vessel].filter(Boolean).join(' · '))),
+      h('td', {}, t.priority),
+      h('td', {}, t.assignee_name),
+      h('td', {}, t.status),
+      h('td', {}, badge(sla), h('div', {}, remainingText(t))),
+      h('td', {}, when(finished ? t.resolved_at : t.due_at)));
+  });
+
+  return [toolbar, tiles, table(
+    ['Ticket', 'RFQ', 'Priority', 'Assigned to', 'Status', finished ? 'SLA result' : 'Time to breach', finished ? 'Resolved at' : 'SLA deadline'],
+    rows, finished ? 'No resolved tickets yet.' : 'Nothing waiting. The queue is clear.')];
+}
+
+async function reportView() {
+  const r = await api(`/api/report?days=${state.days}`);
+  const o = r.overall;
+  const columns = ['Unresolved', 'At risk', 'Breached (open)', 'Resolved', 'Met', 'Missed', 'SLA compliance', 'Avg response', 'Avg resolution'];
+  const cells = (x) => [
+    ...[x.open, x.atRisk, x.breached, x.resolved, x.met, x.missed].map((v) => h('td', {}, String(v))),
+    h('td', {}, h('b', {}, percent(x.compliance)), x.compliance == null ? '' : meter(x.compliance)),
+    h('td', {}, duration(x.avgResponseMs)),
+    h('td', {}, duration(x.avgResolutionMs)),
+  ];
+  const meter = (value) => {
+    const bar = h('i');
+    bar.style.width = `${Math.round(value * 100)}%`;
+    return h('div', { class: 'meter' }, bar);
+  };
+  return [
+    h('div', { class: 'toolbar' },
+      h('select', { value: String(state.days), 'aria-label': 'Period', onchange: (e) => { state.days = Number(e.target.value); render(); } },
+        [7, 30, 90, 365].map((d) => h('option', { value: String(d) }, `Last ${d} days`)))),
+    h('div', { class: 'tiles' },
+      tile(percent(o.compliance), 'SLA compliance'),
+      tile(o.breached, 'Breached and still open', 'breached'),
+      tile(o.atRisk, 'At risk now', 'at_risk'),
+      tile(duration(o.avgResponseMs), 'Average first response'),
+      tile(duration(o.avgResolutionMs), 'Average resolution')),
+    h('h2', {}, 'By staff member'),
+    table(['Staff', ...columns], r.byStaff.map((s) => h('tr', {}, h('td', {}, s.name), cells(s))), 'No staff.'),
+    h('h2', {}, 'By priority'),
+    table(['Priority', ...columns], r.byPriority.map((p) => h('tr', {}, h('td', {}, p.priority), cells(p))), 'No data.'),
+    h('p', { class: 'muted' }, 'Compliance = tickets resolved within target ÷ (tickets resolved in the period + open tickets already breached). Each ticket counts for its current assignee. Response = time until first moved to In Progress. Open, at-risk and breached counts are as of now.'),
+  ];
+}
+
+const change = (a) => (a.from_value ? `${a.from_value} → ${a.to_value}` : a.to_value);
+
+async function auditView() {
+  const { entries } = await api('/api/audit');
+  return [
+    h('div', { class: 'toolbar' },
+      h('span', { class: 'muted' }, 'Latest 300 entries, newest first. The CSV holds the full log.'),
+      h('span', { class: 'spacer' }),
+      h('button', { onclick: () => downloadCsv() }, 'Download CSV')),
+    table(['Timestamp', 'Ticket', 'Agent', 'Action', 'Change', 'Note'], entries.map((a) =>
+      h('tr', { class: 'clickable', onclick: () => ticketDialog(a.ticket_id) },
+        h('td', {}, when(a.at)), h('td', {}, h('button', { class: 'link' }, a.ref)), h('td', {}, a.actor_name),
+        h('td', {}, a.action), h('td', {}, change(a)), h('td', {}, a.note))), 'No activity yet.'),
+  ];
+}
+
+function downloadCsv() { location.href = '/api/audit.csv'; }
+
+/* ---------- dialogs ---------- */
+function openDialog(...content) {
+  dialog.replaceChildren(...content.flat().filter(Boolean));
+  if (!dialog.open) dialog.showModal();
+}
+
+// autofocus keeps the keyboard off the reassign/priority dropdowns, which apply as soon as they change.
+const closeButton = () => h('button', { type: 'button', autofocus: true, onclick: () => dialog.close() }, 'Back');
+
+async function ticketDialog(id) {
+  let data;
+  try { data = await api(`/api/tickets/${id}`); } catch (err) { return toast(err.message); }
+  const { ticket: t, audit } = data;
+  const { user, staff, config, transitions } = state.me;
+  const isManager = user.role === 'manager';
+  const canWork = isManager || t.assignee_id === user.id;
+  const error = h('div', { class: 'error', role: 'alert' });
+  const note = h('textarea', { id: 'note', rows: '2', maxlength: '2000' });
+
+  const act = async (path, body) => {
+    error.textContent = '';
+    try {
+      await api(`/api/tickets/${id}/${path}`, { ...body, note: note.value });
+      await ticketDialog(id);
+      render();
+    } catch (err) { error.textContent = err.message; }
+  };
+
+  const editable = isManager && t.resolved_at == null;
+  const assignee = editable && h('select', { id: 'assignee', value: String(t.assignee_id), onchange: (e) => act('assign', { assigneeId: Number(e.target.value) }) },
+    staff.map((s) => h('option', { value: String(s.id) }, s.name)));
+  const priority = editable && h('select', { id: 'priority', value: t.priority, onchange: async (e) => { await act('priority', { priority: e.target.value }); e.target.value = t.priority; } },
+    Object.keys(config.slaTargetHours).map((p) => h('option', { value: p }, `${p} (${config.slaTargetHours[p]}h)`)));
+
+  openDialog(
+    h('h2', {}, `${t.ref} · ${t.subject}`),
+    h('div', { class: 'muted' }, [t.customer, t.vessel, SOURCE_LABEL[t.source], t.external_id].filter(Boolean).join(' · ')),
+    h('p', {}, badge(liveSla(t).sla), ` ${remainingText(t)} · ${t.priority} · ${t.status} · ${t.assignee_name}`),
+    h('div', { class: 'muted' }, `Received ${when(t.received_at)} · Deadline ${when(t.due_at)}`),
+    t.description && h('p', { class: 'description' }, t.description),
+    editable && h('div', { class: 'grid2' },
+      h('div', {}, h('label', { for: 'assignee' }, 'Reassign to'), assignee),
+      h('div', {}, h('label', { for: 'priority' }, 'Priority (reason required)'), priority)),
+    canWork && t.status !== 'Closed' && h('div', {}, h('label', { for: 'note' }, 'Note (e.g. quotation number, reason)'), note),
+    error,
+    h('div', { class: 'actions' },
+      closeButton(),
+      canWork && transitions[t.status].map((to) => {
+        const reopen = t.status === 'Resolved' && to === 'In Progress';
+        const label = reopen ? 'Reopen' : { 'In Progress': 'Start work', Resolved: 'Mark resolved', Closed: 'Close ticket' }[to];
+        return h('button', { class: reopen ? '' : 'primary', onclick: () => act('status', { to }) }, label);
+      })),
+    h('h3', {}, 'Audit trail'),
+    h('ol', { class: 'timeline' }, audit.map((a) => h('li', {},
+      h('b', {}, `${a.action}: ${change(a)}`),
+      h('div', { class: 'muted' }, `${when(a.at)} · ${a.actor_name}`),
+      a.note && h('div', {}, a.note)))));
+}
+
+function field(id, label, control) {
+  control.id = id;
+  control.name = id;
+  return h('div', {}, h('label', { for: id }, label), control);
+}
+
+function formDialog(title, fields, submitLabel, submit) {
+  const error = h('div', { class: 'error', role: 'alert' });
+  openDialog(h('form', {
+    onsubmit: async (e) => {
+      e.preventDefault();
+      try { await submit(Object.fromEntries(new FormData(e.target))); }
+      catch (err) { error.textContent = err.message; }
+    },
+  }, h('h2', {}, title), fields, error,
+  h('div', { class: 'actions' }, closeButton(), h('button', { class: 'primary' }, submitLabel))));
+}
+
+function newTicketDialog() {
+  const { user, staff, config } = state.me;
+  const choices = user.role === 'manager' ? staff.filter((s) => s.role === 'coordinator') : [user];
+  formDialog('Log an RFQ received by email', [
+    field('subject', 'Subject', h('input', { required: true, maxlength: '200' })),
+    h('div', { class: 'grid2' },
+      field('customer', 'Customer', h('input', { required: true, maxlength: '200' })),
+      field('vessel', 'Vessel', h('input', { maxlength: '200' })),
+      field('priority', 'Priority', h('select', { value: 'P3' }, Object.entries(config.slaTargetHours).map(([p, hrs]) => h('option', { value: p }, `${p} ${config.priorityLabels[p] || ''} (${hrs}h)`)))),
+      field('assigneeId', 'Assign to', h('select', {}, h('option', { value: '' }, 'Auto (lightest workload)'), choices.map((s) => h('option', { value: String(s.id) }, s.name)))),
+      field('receivedAt', 'Email received (blank = now)', h('input', { type: 'datetime-local' }))),
+    field('description', 'Details', h('textarea', { rows: '4', maxlength: '10000' })),
+  ], 'Create ticket', async (values) => {
+    if (values.receivedAt) values.receivedAt = new Date(values.receivedAt).getTime();
+    const { ticket } = await api('/api/tickets', values);
+    dialog.close();
+    toast(`${ticket.ref} created and assigned to ${ticket.assignee_name}`);
+    render();
+  });
+}
+
+function passwordDialog() {
+  formDialog('Change password', [
+    field('current', 'Current password', h('input', { type: 'password', required: true, autocomplete: 'current-password' })),
+    field('next', 'New password (8+ characters)', h('input', { type: 'password', required: true, minlength: '8', autocomplete: 'new-password' })),
+  ], 'Change', async (values) => {
+    await api('/api/password', values);
+    dialog.close();
+    toast('Password changed');
+  });
+}
+
+// Refresh countdowns, colours and queue order; never while the user is in a dialog or a dropdown.
+setInterval(() => {
+  if (state.me && !dialog.open && document.activeElement?.tagName !== 'SELECT') render();
+}, 30000);
+
+start().catch(() => showLogin());
+
+/* Public demo changes to the screens. Appended to public/app.js in the same script by build-html.js. */
+const fullShell = shell;
+shell = (content) => {
+  fullShell(content);
+  const header = root.querySelector('header');
+  // Replace the signed-in name, Password and Sign out with a role switcher.
+  [...header.children].slice(-3).forEach((el) => el.remove());
+  header.append(
+    h('select', {
+      class: 'view-as', 'aria-label': 'View as', value: String(state.me.user.id),
+      onchange: (e) => { demoApi.viewAs(e.target.value); dialog.close(); start(); },
+    }, demoApi.users.map((u) => h('option', { value: String(u.id) }, `View as ${u.name}`))),
+    h('button', { onclick: () => { demoApi.reset(); start(); } }, 'Reset sample data'));
+  root.querySelector('.banner').textContent = 'Public demo: fictional sample data. Anything you type stays in this browser only. Do not enter real customer details.';
+};
+
+downloadCsv = () => {
+  const link = h('a', { href: URL.createObjectURL(new Blob([demoApi.csv()], { type: 'text/csv' })), download: 'sla-audit-log.csv' });
+  link.click();
+  URL.revokeObjectURL(link.href);
+};
+</script>
+</body>
+</html>
